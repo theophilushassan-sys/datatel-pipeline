@@ -1,0 +1,47 @@
+# =============================================================================
+# DataTel Pipeline Configuration
+# -----------------------------------------------------------------------------
+# No environment-specific value lives in the DAG. The DAG reads this file at
+# parse time. Change connections / buckets / dataset here, never in code.
+# (Satisfies Stage 5 "Configuration" requirement.)
+# =============================================================================
+
+# --- Airflow connection IDs (defined in Airflow > Admin > Connections) -------
+connections:
+  postgres: "datatel_postgres"          # source + staging + transform layers
+  gcp: "datatel_gcp"                    # GCS export + BigQuery
+
+# --- Google Cloud targets ----------------------------------------------------
+gcp:
+  project_id: "datatel-analytics-prod"
+  location: "EU"
+  # Bucket used as the Postgres -> BigQuery landing zone
+  gcs_bucket: "datatel-elt-staging"
+  gcs_prefix: "dw_user_analytics"
+  bq_dataset: "datatel_warehouse"
+  bq_staging_dataset: "datatel_staging"     # transient load tables for MERGE
+  bq_final_table: "dw_user_analytics"
+
+# --- Postgres schema layout --------------------------------------------------
+postgres:
+  source_schema: "public"
+  staging_schema: "staging"
+  transform_schema: "marts"
+  quarantine_schema: "quality"
+
+# --- Churn business rule (Stage 4 / Q7) --------------------------------------
+# Centralised so analysts can tune thresholds without touching SQL or the DAG.
+churn_rule:
+  min_sessions: 5
+  min_revenue_naira: 1000
+  # New-subscriber grace period: customers younger than this are NEVER flagged,
+  # because low activity is expected, not a churn signal. (Q7 fix.)
+  tenure_grace_days: 30
+
+# --- Late / SLA monitoring (Q5) ----------------------------------------------
+monitoring:
+  # Expected max lag (hours) between event time and arrival. Breach => alert.
+  source_arrival_sla_hours: 3
+  expected_min_rows:
+    billing: 1000
+    sessions: 1000
